@@ -1,62 +1,114 @@
-import javax.swing.*;
-import java.awt.*;
+        for (LaundryOrder order : manager.getOrders()) {
+            text.append(order).append("\n");
+            text.append("-----------------------------------\n");
+        }
 
-public class LaundryGUI extends JFrame {
+        output.setText(text.toString());
+    }
 
-    public LaundryGUI() {
-        // Set up the main window.
-        setTitle("Laundry Management System");
-        setSize(800, 500);
-        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        setLocationRelativeTo(null);
-        setResizable(false);
+    // ---- Update order status ----
 
-        // This panel holds the whole screen.
-        JPanel mainPanel = new JPanel(new BorderLayout());
-        mainPanel.setBackground(Color.WHITE);
+    private void updateStatus() {
+        Integer orderNumber = askOrderNumber("Enter order number:");
+        if (orderNumber == null) return;
 
-        // Add the system name at the top.
-        JPanel topPanel = new JPanel(new GridBagLayout());
-        topPanel.setBackground(new Color(232, 240, 247));
-        topPanel.setPreferredSize(new Dimension(800, 110));
+        LaundryOrder order = manager.findOrder(orderNumber);
+        if (order == null) {
+            showMessage("Order not found.");
+            return;
+        }
 
-        JLabel systemName = new JLabel("LAUNDRY MANAGEMENT SYSTEM");
-        systemName.setFont(new Font("Arial", Font.BOLD, 28));
-        systemName.setForeground(new Color(35, 65, 91));
+        String currentStatus = order.getStatus();
 
-        topPanel.add(systemName);
+        // Once an order is released, its status can't change.
+        if (currentStatus.equals(LaundryOrder.STATUS_RELEASED)) {
+            showWarning(
+                "This order has already been released.\n"
+                + "Its status can no longer be changed.",
+                "Order Already Released"
+            );
+            return;
+        }
 
-        // Show the welcome message in the middle.
-        JPanel welcomePanel = new JPanel(new GridBagLayout());
-        welcomePanel.setBackground(Color.WHITE);
+        String nextStatus = nextStatusAfter(currentStatus);
+        if (nextStatus == null) {
+            showMessage("Invalid order status.");
+            return;
+        }
 
-        JPanel textPanel = new JPanel();
-        textPanel.setBackground(Color.WHITE);
-        textPanel.setLayout(new BoxLayout(textPanel, BoxLayout.Y_AXIS));
-
-        JLabel welcomeText = new JLabel("Welcome!");
-        welcomeText.setFont(new Font("Arial", Font.BOLD, 32));
-        welcomeText.setForeground(new Color(35, 65, 91));
-        welcomeText.setAlignmentX(Component.CENTER_ALIGNMENT);
-
-        JLabel instructionText = new JLabel(
-            "Register a customer to get started."
+        int confirm = JOptionPane.showConfirmDialog(
+            this,
+            "Current Status: " + currentStatus
+            + "\nNew Status: " + nextStatus
+            + "\n\nDo you want to continue?",
+            "Confirm Status Update",
+            JOptionPane.YES_NO_OPTION
         );
-        instructionText.setFont(new Font("Arial", Font.PLAIN, 18));
-        instructionText.setForeground(Color.GRAY);
-        instructionText.setAlignmentX(Component.CENTER_ALIGNMENT);
 
-        // Place the two messages one below the other.
-        textPanel.add(welcomeText);
-        textPanel.add(Box.createVerticalStrut(10));
-        textPanel.add(instructionText);
+        if (confirm == JOptionPane.YES_OPTION) {
+            order.setStatus(nextStatus);
 
-        welcomePanel.add(textPanel);
+            showMessage(
+                "Order status updated successfully!\n"
+                + "New Status: " + nextStatus
+            );
 
-        // Put the top section and welcome message on the screen.
-        mainPanel.add(topPanel, BorderLayout.NORTH);
-        mainPanel.add(welcomePanel, BorderLayout.CENTER);
+            viewOrders();
+        }
+    }
 
-        add(mainPanel);
+    /** Received -> Washing -> Ready for Pickup -> Released. Null for an unknown status. */
+    private String nextStatusAfter(String status) {
+        switch (status) {
+            case LaundryOrder.STATUS_RECEIVED: return LaundryOrder.STATUS_WASHING;
+            case LaundryOrder.STATUS_WASHING:  return LaundryOrder.STATUS_READY;
+            case LaundryOrder.STATUS_READY:    return LaundryOrder.STATUS_RELEASED;
+            default:                           return null;
+        }
+    }
+
+    // ---- Record payment ----
+
+    private void recordPayment() {
+        Integer orderNumber = askOrderNumber("Enter order number to mark as paid:");
+        if (orderNumber == null) return;
+
+        LaundryOrder order = manager.findOrder(orderNumber);
+        if (order == null) {
+            showMessage("Order not found.");
+            return;
+        }
+
+        order.setPaid(true);
+
+        showMessage(
+            "Payment recorded successfully!\n\n"
+            + "Amount Paid: PHP " + String.format("%.2f", order.getTotal())
+        );
+
+        viewOrders();
+    }
+
+    // ---- Daily summary ----
+
+    private void showSummary() {
+        output.setText(manager.dailySummary());
+    }
+
+    // ---- Cancel unpaid order ----
+
+    private void cancelOrder() {
+        Integer orderNumber = askOrderNumber("Enter unpaid order number to cancel:");
+        if (orderNumber == null) return;
+
+        boolean cancelled = manager.deleteOrder(orderNumber);
+
+        showMessage(
+            cancelled
+                ? "Order cancelled successfully."
+                : "Order not found or already paid."
+        );
+
+        viewOrders();
     }
 }

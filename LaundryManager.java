@@ -1,26 +1,26 @@
+
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Holds all customers and orders, and enforces the rules for deleting
- * customers and cancelling orders.
- */
 public class LaundryManager {
 
     private final List<Customer> registry = new ArrayList<>();
     private final List<LaundryOrder> jobList = new ArrayList<>();
     private int nextOrderNumber = 1;
 
-    // ---- Customers ----
+    // CUSTOMER METHODS
 
     public void addCustomer(Customer customer) {
         if (customer == null) {
-            throw new IllegalArgumentException("Customer information is missing.");
+            throw new IllegalArgumentException(
+                "Customer information is missing."
+            );
         }
 
-        // Safety net in case the caller skipped validation.
         if (!Customer.isValidName(customer.getName())) {
-            throw new IllegalArgumentException("Invalid name! Letters and spaces only.");
+            throw new IllegalArgumentException(
+                "Invalid customer name."
+            );
         }
 
         registry.add(customer);
@@ -30,14 +30,19 @@ public class LaundryManager {
         return registry;
     }
 
-    /**
-     * Removes a customer, but only if all of their orders are paid.
-     *
-     * @return true if the customer was removed
-     */
+    // Required by LaundryGUI
+    public List<Customer> getCustomers() {
+        return registry;
+    }
+
     public boolean deleteCustomer(Customer customer) {
-        if (customer == null || !registry.contains(customer)) return false;
-        if (hasUnpaidOrder(customer)) return false;
+        if (customer == null || !registry.contains(customer)) {
+            return false;
+        }
+
+        if (hasUnpaidOrder(customer)) {
+            return false;
+        }
 
         registry.remove(customer);
         return true;
@@ -45,19 +50,49 @@ public class LaundryManager {
 
     private boolean hasUnpaidOrder(Customer customer) {
         for (LaundryOrder order : jobList) {
-            if (order.getCustomer() == customer && !order.isPaid()) return true;
+            if (order.getCustomer() == customer && !order.isPaid()) {
+                return true;
+            }
         }
+
         return false;
     }
 
-    // ---- Orders ----
+    // ORDER METHODS
 
-    /** Creates an order and gives it the next order number. */
-    public LaundryOrder addOrder(Customer customer, String service,
-                                 double weightKg, double ratePerKg) {
+    public LaundryOrder addOrder(
+        Customer customer,
+        String service,
+        double weightKg,
+        double ratePerKg
+    ) {
+        if (customer == null) {
+            throw new IllegalArgumentException("Select a customer.");
+        }
+
+        if (service == null || service.trim().isEmpty()) {
+            throw new IllegalArgumentException("Select a service.");
+        }
+
+        if (weightKg <= 0 || weightKg > 8
+                || Double.isNaN(weightKg)
+                || Double.isInfinite(weightKg)) {
+            throw new IllegalArgumentException("Invalid laundry weight.");
+        }
+
+        if (ratePerKg <= 0 || Double.isNaN(ratePerKg)
+                || Double.isInfinite(ratePerKg)) {
+            throw new IllegalArgumentException("Invalid service rate.");
+        }
+
         LaundryOrder order = new LaundryOrder(
-            nextOrderNumber++, customer, service, weightKg, ratePerKg
+            nextOrderNumber++,
+            customer,
+            service,
+            weightKg,
+            ratePerKg
         );
+
         jobList.add(order);
         return order;
     }
@@ -66,45 +101,53 @@ public class LaundryManager {
         return jobList;
     }
 
-    /** @return the order with this number, or null if there isn't one */
+    // Required by LaundryGUI
+    public List<LaundryOrder> getOrders() {
+        return jobList;
+    }
+
     public LaundryOrder findOrder(int orderNumber) {
         for (LaundryOrder order : jobList) {
-            if (order.getOrderNumber() == orderNumber) return order;
+            if (order.getOrderNumber() == orderNumber) {
+                return order;
+            }
         }
+
         return null;
     }
 
-    /**
-     * Cancels an order unless it's already paid.
-     *
-     * @return true if the order was cancelled, false if it doesn't exist or is paid
-     */
     public boolean deleteOrder(int orderNumber) {
         LaundryOrder order = findOrder(orderNumber);
-        if (order == null || order.isPaid()) return false;
+
+        if (order == null || order.isPaid()) {
+            return false;
+        }
 
         jobList.remove(order);
         return true;
     }
 
-    // ---- Reports ----
+    // DAILY REPORT
 
-    /** Totals every order currently stored. */
     public String dailySummary() {
         double totalCharges = 0;
-        int settledCount = 0;
+        int paidCount = 0;
 
         for (LaundryOrder order : jobList) {
             totalCharges += order.getTotal();
-            if (order.isPaid()) settledCount++;
+
+            if (order.isPaid()) {
+                paidCount++;
+            }
         }
 
-        int unsettledCount = jobList.size() - settledCount;
+        int unpaidCount = jobList.size() - paidCount;
 
         return "LAUNDRY SUMMARY\n"
             + "Total orders: " + jobList.size() + "\n"
-            + "Paid orders: " + settledCount + "\n"
-            + "Unpaid orders: " + unsettledCount + "\n"
-            + "Total service charges: PHP " + String.format("%.2f", totalCharges);
+            + "Paid orders: " + paidCount + "\n"
+            + "Unpaid orders: " + unpaidCount + "\n"
+            + "Total service charges: PHP "
+            + String.format("%.2f", totalCharges);
     }
 }

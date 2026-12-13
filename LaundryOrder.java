@@ -26,7 +26,7 @@ public class LaundryOrder {
     public int getOrderNumber() { return orderNumber; }
     public Customer getCustomer() { return customer; }
     public String getService() { return service; }
-    
+
     // TODO: clean these up later, getting messy
     public double getWeight() { return weightKg; }
     public double getRate() { return ratePerKg; }

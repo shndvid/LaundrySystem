@@ -1,114 +1,96 @@
-        for (LaundryOrder order : manager.getOrders()) {
-            text.append(order).append("\n");
-            text.append("-----------------------------------\n");
-        }
+      import javax.swing.*;
+import java.awt.*;
 
-        output.setText(text.toString());
+/**
+ * Main window of the laundry shop app. Each button calls one of the
+ * private methods below.
+ */
+public class LaundryGUI extends JFrame {
+
+    /** Services we offer and their rate per kg, in PHP. */
+    private enum Service {
+        WASH_DRY_FOLD("Wash-Dry-Fold - PHP 50/kg", 50),
+        WASH_ONLY("Wash Only - PHP 35/kg", 35),
+        DRY_ONLY("Dry Only - PHP 25/kg", 25);
+
+        final String label;
+        final double ratePerKg;
+
+        Service(String label, double ratePerKg) {
+            this.label = label;
+            this.ratePerKg = ratePerKg;
+        }
     }
 
-    // ---- Update order status ----
+    private static final double MIN_WEIGHT_KG = 0.1;
+    private static final double MAX_WEIGHT_KG = 8;
 
-    private void updateStatus() {
-        Integer orderNumber = askOrderNumber("Enter order number:");
-        if (orderNumber == null) return;
+    private final LaundryManager manager = new LaundryManager();
+    private final JTextArea output = new JTextArea(14, 55);
 
-        LaundryOrder order = manager.findOrder(orderNumber);
-        if (order == null) {
-            showMessage("Order not found.");
-            return;
-        }
+    // ---- Window setup ----
 
-        String currentStatus = order.getStatus();
+    public LaundryGUI() {
+        setTitle("Laundry Service Management System");
+        setSize(760, 520);
+        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        setLocationRelativeTo(null);
 
-        // Once an order is released, its status can't change.
-        if (currentStatus.equals(LaundryOrder.STATUS_RELEASED)) {
-            showWarning(
-                "This order has already been released.\n"
-                + "Its status can no longer be changed.",
-                "Order Already Released"
-            );
-            return;
-        }
+        add(createHeading(), BorderLayout.NORTH);
+        add(createMainPanel(), BorderLayout.CENTER);
 
-        String nextStatus = nextStatusAfter(currentStatus);
-        if (nextStatus == null) {
-            showMessage("Invalid order status.");
-            return;
-        }
-
-        int confirm = JOptionPane.showConfirmDialog(
-            this,
-            "Current Status: " + currentStatus
-            + "\nNew Status: " + nextStatus
-            + "\n\nDo you want to continue?",
-            "Confirm Status Update",
-            JOptionPane.YES_NO_OPTION
+        output.setEditable(false);
+        output.setFont(new Font("Monospaced", Font.PLAIN, 13));
+        output.setText(
+            "Welcome to the Laundry Service Management System!\n\n"
+            + "Register a customer to get started."
         );
-
-        if (confirm == JOptionPane.YES_OPTION) {
-            order.setStatus(nextStatus);
-
-            showMessage(
-                "Order status updated successfully!\n"
-                + "New Status: " + nextStatus
-            );
-
-            viewOrders();
-        }
     }
 
-    /** Received -> Washing -> Ready for Pickup -> Released. Null for an unknown status. */
-    private String nextStatusAfter(String status) {
-        switch (status) {
-            case LaundryOrder.STATUS_RECEIVED: return LaundryOrder.STATUS_WASHING;
-            case LaundryOrder.STATUS_WASHING:  return LaundryOrder.STATUS_READY;
-            case LaundryOrder.STATUS_READY:    return LaundryOrder.STATUS_RELEASED;
-            default:                           return null;
-        }
-    }
-
-    // ---- Record payment ----
-
-    private void recordPayment() {
-        Integer orderNumber = askOrderNumber("Enter order number to mark as paid:");
-        if (orderNumber == null) return;
-
-        LaundryOrder order = manager.findOrder(orderNumber);
-        if (order == null) {
-            showMessage("Order not found.");
-            return;
-        }
-
-        order.setPaid(true);
-
-        showMessage(
-            "Payment recorded successfully!\n\n"
-            + "Amount Paid: PHP " + String.format("%.2f", order.getTotal())
+    private JLabel createHeading() {
+        JLabel heading = new JLabel(
+            "LAUNDRY SERVICE MANAGEMENT SYSTEM",
+            SwingConstants.CENTER
         );
-
-        viewOrders();
+        heading.setFont(new Font("Arial", Font.BOLD, 20));
+        return heading;
     }
 
-    // ---- Daily summary ----
-
-    private void showSummary() {
-        output.setText(manager.dailySummary());
+    private JPanel createMainPanel() {
+        JPanel panel = new JPanel(new BorderLayout(8, 8));
+        panel.setBorder(BorderFactory.createEmptyBorder(10, 12, 12, 12));
+        panel.add(createButtonPanel(), BorderLayout.NORTH);
+        panel.add(new JScrollPane(output), BorderLayout.CENTER);
+        return panel;
     }
 
-    // ---- Cancel unpaid order ----
+    private JPanel createButtonPanel() {
+        JPanel buttons = new JPanel(new GridLayout(3, 3, 8, 8));
 
-    private void cancelOrder() {
-        Integer orderNumber = askOrderNumber("Enter unpaid order number to cancel:");
-        if (orderNumber == null) return;
+        addButton(buttons, "Register Customer", this::registerCustomer);
+        addButton(buttons, "New Laundry Order", this::newOrder);
+        addButton(buttons, "View Orders", this::viewOrders);
+        addButton(buttons, "Update Order Status", this::updateStatus);
+        addButton(buttons, "Record Payment", this::recordPayment);
+        addButton(buttons, "Daily Summary", this::showSummary);
+        addButton(buttons, "Cancel Unpaid Order", this::cancelOrder);
+        addButton(buttons, "Delete Customer", this::deleteCustomer);
 
-        boolean cancelled = manager.deleteOrder(orderNumber);
-
-        showMessage(
-            cancelled
-                ? "Order cancelled successfully."
-                : "Order not found or already paid."
-        );
-
-        viewOrders();
+        return buttons;
     }
-}
+
+    private void addButton(JPanel panel, String label, Runnable action) {
+        JButton button = new JButton(label);
+        button.addActionListener(e -> action.run());
+        panel.add(button);
+    }
+
+    // ---- Dialog helpers ----
+
+    /** Asks for text. Returns null if the user cancels. */
+    private String ask(String message) {
+        return JOptionPane.showInputDialog(this, message);
+    }
+
+    private void showMessage(String message) {
+        JOptionPane.showMessageDialog(this, message);
